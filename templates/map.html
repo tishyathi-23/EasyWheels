@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>EasyWheels Map</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+  <style>
+    body { margin:0; font-family: Arial, sans-serif; background:#1e1e2f; color:#fff; }
+    header { background:#2c2c3e; padding:10px 20px; display:flex; justify-content:space-between; align-items:center; box-shadow:0 2px 5px rgba(0,0,0,0.5); }
+    header h2 { margin:0; }
+    .container { display:flex; padding:20px; gap:20px; }
+    .controls { width:300px; background:#2a2a3d; padding:15px; border-radius:10px; box-shadow:0 2px 8px rgba(0,0,0,0.6); }
+    .controls h3 { margin-top:0; color:#ffcc70; }
+    #search-input { width:100%; padding:8px; border-radius:5px; border:none; margin-bottom:10px; }
+    button { width:100%; padding:10px; border:none; border-radius:5px; background:#ffcc70; color:#222; font-weight:bold; cursor:pointer; margin-bottom:10px; transition:background .2s; }
+    button:hover { background:#ffaa00; }
+    #map { flex:1; height:80vh; border-radius:10px; overflow:hidden; }
+    #clear-btn { position: absolute; bottom:30px; right:30px; background:#e74c3c; color:white; border:none; border-radius:50%; width:50px; height:50px; font-size:20px; cursor:pointer; box-shadow:0 2px 8px rgba(0,0,0,0.6); }
+    #clear-btn:hover { background:#c0392b; }
+    /* popup buttons small style inside popup */
+    .popup-btn { display:inline-block; padding:6px 10px; margin-top:8px; border-radius:6px; border:none; cursor:pointer; }
+    .confirm-btn { background:#00a884; color:#fff; }
+    .cancel-btn { background:#e74c3c; color:#fff; margin-left:8px; }
+    .remove-btn { background:#d35400; color:#fff; margin-top:8px; display:block; width:100%; text-align:center; }
+  </style>
+</head>
+<body>
+  <header>
+    <h2>EasyWheels</h2>
+    <nav><a href="/logout" style="color:#fff; text-decoration:none;">Logout</a></nav>
+  </header>
+
+  <div class="container">
+    <div class="controls">
+      <h3>Find a Place</h3>
+      <input id="search-input" type="text" placeholder="Search location...">
+      <button id="search-btn">Search</button>
+      <button id="loc-btn">Use My Location</button>
+      <p style="font-size:13px;color:#ccc;margin-top:8px;">Click map to add marker & review as well.</p>
+    </div>
+
+    <div id="map"></div>
+  </div>
+
+  <button id="clear-btn" title="Clear temporary markers">🗑</button>
+
+  <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+  <script>
+    // --- VARIABLES ---
+    const map = L.map('map').setView([13.0827, 80.2707], 12); // Chennai default
+    const tempMarkers = {};      // leaflet_id -> marker (unconfirmed)
+    const confirmedMarkers = {}; // leaflet_id -> { marker, placeId, added_by }
+
+    // dark tiles
+   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  attribution: '&copy; OpenStreetMap contributors'
+}).addTo(map);
+
+
+    // small helper to escape HTML for safety in popups
+    function escapeHtml(str) {
+      if (!str) return '';
+      return str.replace(/[&<>"'`=\/]/g, function(s){ return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;',"/":'&#x2F;','`':'&#x60;','=':'&#x3D;'})[s]; });
+    }
+
+    // --- POPUP HTML GENERATORS ---
+    function reviewPopupHtml(leafletId, displayName){
+      const safeName = escapeHtml(displayName || 'Selected place');
+      return `
+        <b>${safeName}</b><br>
+        <textarea id="review-${leafletId}" placeholder="Write review..." rows="3" style="width:100%; margin-top:6px;"></textarea><br>
+        <button class="popup-btn confirm-btn" onclick="confirmMarkerById(${leafletId})">Confirm</button>
+        <button class="popup-btn cancel-btn" onclick="cancelMarkerById(${leafletId})">Cancel</button>
+      `;
+    }
+
+    function confirmedPopupHtml(review, added_by, leafletId){
+      const safeReview = escapeHtml(review || 'No review');
+      const safeBy = escapeHtml(added_by || 'Unknown');
+      return `
+        <b>Review</b><br>${safeReview}<br>
+        <small style="color:#ccc">Added by: ${safeBy}</small>
+        <button class="remove-btn" onclick="removeConfirmedMarker(${leafletId})">Remove</button>
+      `;
+    }
+
+    // --- TEMP MARKER HANDLING ---
+    function addTempMarker(lat, lng, displayName){
+      const marker = L.marker([parseFloat(lat), parseFloat(lng)]).addTo(map);
+      const id = marker._leaflet_id;
+      const popup = reviewPopupHtml(id, displayName);
+      marker.bindPopup(popup).openPopup();
+      tempMarkers[id] = marker;
+      return id;
+    }
+
+    function cancelMarkerById(leafletId){
+      const m = tempMarkers[leafletId];
+      if (m) {
+        map.removeLayer(m);
+        delete tempMarkers[leafletId];
+      }
+    }
+
+    function clearTempMarkers(){
+      Object.keys(tempMarkers).forEach(id => {
+        map.removeLayer(tempMarkers[id]);
+        delete tempMarkers[id];
+      });
+    }
+
+    // --- CONFIRM: SAVE to backend and convert to confirmed ---
+    async function confirmMarkerById(leafletId){
+      const m = tempMarkers[leafletId];
+      if (!m) return alert("Marker not found.");
+
+      const reviewEl = document.getElementById(`review-${leafletId}`);
+      const review = reviewEl ? reviewEl.value.trim() : "";
+
+      // Save to backend
+      try {
+        const res = await fetch("/add_place", {
+          method: "POST",
+          headers: {"Content-Type":"application/json"},
+          body: JSON.stringify({ lat: m.getLatLng().lat, lng: m.getLatLng().lng, review })
+        });
+        const data = await res.json();
+        if (!res.ok || data.status !== "success") {
+          const msg = data && data.message ? data.message : "Could not save (login required?)";
+          return alert("Error: " + msg);
+        }
+
+        // On success: convert to confirmed marker
+        const place = data.place; // {id, lat, lng, review, added_by}
+        // update popup to confirmed style
+        m.bindPopup(confirmedPopupHtml(place.review, place.added_by, m._leaflet_id));
+        delete tempMarkers[leafletId];
+        confirmedMarkers[m._leaflet_id] = { marker: m, placeId: place.id, added_by: place.added_by };
+        m.closePopup();
+        m.openPopup();
+      } catch (err) {
+        console.error(err);
+        alert("Network error while saving the place.");
+      }
+    }
+
+    // --- LOAD existing confirmed markers from server ---
+    async function loadConfirmedMarkers(){
+      try {
+        const res = await fetch("/get_places");
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!data.places) return;
+        data.places.forEach(p => {
+          // add marker and store mapping
+          const marker = L.marker([parseFloat(p.lat), parseFloat(p.lng)]).addTo(map);
+          const lid = marker._leaflet_id;
+          marker.bindPopup(confirmedPopupHtml(p.review, p.added_by, lid));
+          confirmedMarkers[lid] = { marker, placeId: p.id, added_by: p.added_by };
+        });
+      } catch (err) {
+        console.error("Failed to load places:", err);
+      }
+    }
+
+    // --- REMOVE confirmed marker (with backend) ---
+    async function removeConfirmedMarker(leafletId){
+      const info = confirmedMarkers[leafletId];
+      if (!info) return alert("Marker not found.");
+      const placeId = info.placeId;
+
+      // Ask user for confirmation
+      if (!confirm("Remove this place? You can only remove places you added.")) return;
+
+      try {
+        const res = await fetch("/delete_place", {
+          method: "POST",
+          headers: {"Content-Type":"application/json"},
+          body: JSON.stringify({ id: placeId })
+        });
+        const data = await res.json();
+        if (!res.ok || data.status !== "success") {
+          return alert("Delete failed: " + (data.message || "permission denied"));
+        }
+        // removed on server -> remove locally
+        map.removeLayer(info.marker);
+        delete confirmedMarkers[leafletId];
+      } catch (err) {
+        console.error(err);
+        alert("Network error while deleting.");
+      }
+    }
+
+    // --- SEARCH (Nominatim) and GEOLOC behaviour: unify w/ addTempMarker ---
+    async function searchLocation(query){
+      if (!query) return alert("Type a place to search.");
+      try {
+        const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}`);
+        const data = await res.json();
+        if (data.length === 0) return alert("Location not found.");
+        const first = data[0];
+        const id = addTempMarker(first.lat, first.lon, first.display_name);
+        map.setView([parseFloat(first.lat), parseFloat(first.lon)], 15);
+        // focus popup
+        tempMarkers[id].openPopup();
+      } catch (err) {
+        console.error(err);
+        alert("Search failed.");
+      }
+    }
+
+    function getLocationAndAdd(){
+      if (!navigator.geolocation) return alert("Geolocation not supported.");
+      navigator.geolocation.getCurrentPosition(pos => {
+        const lat = pos.coords.latitude, lng = pos.coords.longitude;
+        const id = addTempMarker(lat, lng, "My Location");
+        map.setView([lat, lng], 15);
+        tempMarkers[id].openPopup();
+      }, err => alert("Geolocation error: " + err.message));
+    }
+
+    // Map click -> same flow
+    map.on('click', function(e){
+      const id = addTempMarker(e.latlng.lat, e.latlng.lng, "Selected place");
+      map.setView(e.latlng, map.getZoom());
+      tempMarkers[id].openPopup();
+    });
+
+    // Clear temp & wire buttons
+    document.getElementById('clear-btn').addEventListener('click', clearTempMarkers);
+    document.getElementById("searchBtn").addEventListener("click", function () {
+    let query = document.getElementById("searchInput").value;
+    if (!query) return;
+
+    // Call Nominatim API
+    fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}`)
+        .then(response => response.json())
+        .then(data => {
+            if (data.length > 0) {
+                let lat = parseFloat(data[0].lat);
+                let lon = parseFloat(data[0].lon);
+
+                // Move map and add marker
+                map.setView([lat, lon], 15);
+
+                let tempMarker = L.marker([lat, lon]).addTo(map);
+
+                // Show confirmation popup (like on click)
+                tempMarker.bindPopup(
+                    `<b>${query}</b><br>
+                    <button onclick="confirmReview(${lat}, ${lon})">Confirm</button>`
+                ).openPopup();
+
+                // Save marker to temporary array
+                tempMarkers.push(tempMarker);
+            } else {
+                alert("Place not found!");
+            }
+        })
+        .catch(err => console.error("Search error:", err));
+});
+
+    document.getElementById('loc-btn').addEventListener('click', getLocationAndAdd);
+
+    // initial load
+    loadConfirmedMarkers();
+  </script>
+</body>
+</html>

@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>My Reviews - EasyWheels</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f0f0f5;
+      padding: 20px;
+    }
+    h1 {
+      margin-bottom: 20px;
+    }
+    .review {
+      background: white;
+      padding: 15px;
+      margin-bottom: 10px;
+      border-radius: 8px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+    }
+  </style>
+</head>
+<body>
+  <h1>My Reviews</h1>
+  {% if reviews %}
+    {% for r in reviews %}
+      <div class="review">
+        <p><b>Review:</b> {{ r[3] }}</p>
+        <p><b>Coordinates:</b> ({{ r[1] }}, {{ r[2] }})</p>
+      </div>
+    {% endfor %}
+  {% else %}
+    <p>You haven’t added any reviews yet.</p>
+  {% endif %}
+  <a href="{{ url_for('dashboard_page') }}">⬅ Back to Dashboard</a>
+</body>
+</html>

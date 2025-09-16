@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Welcome - EasyWheels</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: url("https://images.unsplash.com/photo-1520975922071-c6caac91469b") no-repeat center center/cover;
+      height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+    .welcome-box {
+      background: rgba(255,255,255,0.9);
+      padding: 40px;
+      border-radius: 12px;
+      text-align: center;
+      width: 400px;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+    }
+    .welcome-box img {
+      width: 100px;
+      margin-bottom: 20px;
+    }
+    h1 {
+      margin-bottom: 10px;
+      color: #333;
+    }
+    p {
+      margin-bottom: 25px;
+      color: #555;
+    }
+    .btn {
+      display: inline-block;
+      padding: 12px 20px;
+      margin: 10px;
+      border-radius: 8px;
+      font-weight: bold;
+      text-decoration: none;
+      transition: 0.3s;
+    }
+    .login-btn {
+      background: #00a884;
+      color: white;
+    }
+    .login-btn:hover { background: #008f73; }
+    .register-btn {
+      background: #ffcc70;
+      color: #333;
+    }
+    .register-btn:hover { background: #ffaa00; }
+  </style>
+</head>
+<body>
+  <div class="welcome-box">
+    <img src="https://cdn-icons-png.flaticon.com/512/4320/4320337.png" alt="EasyWheels Logo">
+    <h1>Welcome to EasyWheels</h1>
+    <p>Helping wheelchair users explore the world with confidence.</p>
+    <a href="{{ url_for('login') }}" class="btn login-btn">Login</a>
+    <a href="{{ url_for('register') }}" class="btn register-btn">Register</a>
+  </div>
+</body>
+</html>

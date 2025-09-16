@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Accessible Places</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css"/>
+  <style>
+    #map { height: 500px; width: 100%; }
+  </style>
+</head>
+<body>
+  <h2>Accessible Places</h2>
+
+  <!-- Map Container -->
+  <div id="map"></div>
+
+  <ul>
+    {% for place in places %}
+      <li><b>{{ place[1] }}</b> - {{ place[2] }} [{{ place[3] }}]</li>
+    {% endfor %}
+  </ul>
+
+  <p><a href="/add_place">Add a new place</a></p>
+
+  <!-- Leaflet JS -->
+  <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+  <script>
+    // Initialize map
+    var map = L.map('map').setView([20.5937, 78.9629], 5); // Centered on India
+
+    // Add OpenStreetMap tiles
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; OpenStreetMap contributors'
+    }).addTo(map);
+
+    // Add markers for each place
+    {% for place in places %}
+      L.marker([20.5937, 78.9629])  // temporary coordinates (India center)
+        .addTo(map)
+        .bindPopup("<b>{{ place[1] }}</b><br>{{ place[2] }}<br>Accessibility: {{ place[3] }}");
+    {% endfor %}
+  </script>
+</body>
+</html>

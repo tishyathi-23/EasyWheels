@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Dashboard - EasyWheels</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #1e1e2f;
+      color: white;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100vh;
+    }
+    h1 {
+      margin-bottom: 20px;
+    }
+    .btn {
+      display: block;
+      margin: 10px;
+      padding: 12px 20px;
+      background: #ffcc70;
+      border: none;
+      border-radius: 8px;
+      text-decoration: none;
+      color: #333;
+      font-weight: bold;
+      text-align: center;
+      width: 200px;
+      transition: 0.3s;
+    }
+    .btn:hover {
+      background: #ffaa00;
+      color: white;
+    }
+  </style>
+</head>
+<body>
+  <h1>Welcome, {{ username }} 👋</h1>
+  <a href="{{ url_for('map_page') }}" class="btn">⭐ Review a Place</a>
+  <a href="{{ url_for('my_reviews') }}" class="btn">👀 View My Reviews</a>
+  <a href="{{ url_for('logout') }}" class="btn">🚪 Logout</a>
+</body>
+</html>
