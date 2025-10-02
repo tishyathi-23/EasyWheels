@@ -16,7 +16,6 @@ def init_db():
     conn.close()
 
 init_db()
-# Add after init_db()
 def init_places_table():
     conn = sqlite3.connect("database.db")
     c = conn.cursor()
@@ -157,7 +156,7 @@ def logout():
     return redirect(url_for("index"))
 
 
-# ✅ Protect map page
+
 @app.route("/map")
 def map_page():
     if "username" not in session:
